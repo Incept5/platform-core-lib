@@ -118,7 +118,7 @@ dependencies {
     // Redis store contract test (AC4): bucket4j-redis + lettuce against a Testcontainers Redis.
     testImplementation("com.bucket4j:bucket4j-redis:8.7.0")
     testImplementation("io.lettuce:lettuce-core:6.3.2.RELEASE")
-    testImplementation("org.testcontainers:testcontainers:1.20.6")
+    testImplementation("org.testcontainers:testcontainers:1.21.4")
 }
 
 // All-open annotations for Quarkus
