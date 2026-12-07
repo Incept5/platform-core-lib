@@ -1,5 +1,7 @@
 package org.incept5.platform.core.logging.correlation
 
+import jakarta.annotation.Priority
+import jakarta.ws.rs.Priorities
 import jakarta.ws.rs.container.ContainerRequestContext
 import jakarta.ws.rs.container.ContainerResponseContext
 import jakarta.ws.rs.core.MultivaluedHashMap
@@ -13,6 +15,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.slf4j.MDC
 
 /**
  * FF-4449: a request without X-Correlation-ID must not pick up the ID of an earlier request that
@@ -90,10 +93,34 @@ class CorrelationIdFilterTest {
     }
 
     @Test
-    fun `the thread has no ID after the response`() {
+    fun `the thread and the MDC have no ID after the response`() {
         send("caller-id")
 
-        // getId() creates a new ID only when the thread has none.
-        assertThat(CorrelationId.getId()).isNotEqualTo("caller-id")
+        // Checked through the MDC because CorrelationId.getId() creates a new ID when there is none.
+        assertThat(MDC.get(MDC_KEY)).isNull()
+    }
+
+    @Test
+    fun `the ID is in the MDC while the request runs`() {
+        var mdcDuringRequest: String? = null
+
+        send("caller-id") { mdcDuringRequest = MDC.get(MDC_KEY) }
+
+        assertThat(mdcDuringRequest).isEqualTo("caller-id")
+    }
+
+    @Test
+    fun `the filter runs before the auth filters and after other response filters`() {
+        val priority = CorrelationIdFilter::class.java.getAnnotation(Priority::class.java).value
+
+        // Request filters run lowest first: an ID must exist before auth filters can reject the request.
+        assertThat(priority).isLessThan(Priorities.AUTHENTICATION)
+        // Response filters run highest first: priority 0 keeps the ID in place for filters at 1 and up,
+        // such as an access log that reads it from the MDC.
+        assertThat(priority).isLessThanOrEqualTo(0)
+    }
+
+    private companion object {
+        const val MDC_KEY = "correlationId"
     }
 }
